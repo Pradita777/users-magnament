@@ -1,0 +1,22 @@
+# Sin esto se copian bin/ y obj/ de tu máquina Windows dentro de la imagen Linux,
+# rompiendo la compilación e inflando el contexto de build.
+**/bin/
+**/obj/
+**/out/
+
+**/.vs/
+**/.vscode/
+**/.idea/
+.claude/
+
+**/*.user
+**/.git/
+**/.gitignore
+**/.dockerignore
+Dockerfile
+docker-compose*.yml
+
+# Datos locales de FileDatabase: no deben viajar en la imagen.
+**/data/
+
+*.docx

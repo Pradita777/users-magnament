@@ -1,0 +1,168 @@
+@baseUrl = http://localhost:5113
+
+### 1. GenerateUser -> consume randomuser.me y devuelve el usuario SIN guardarlo.
+# Esperado: 200 OK con el usuario mapeado y la contraseña EN CLARO.
+# Si randomuser.me no responde con resultados: 502 Bad Gateway (ProblemDetails).
+# @name generar
+POST {{baseUrl}}/api/v1/users/GenerateUser
+Accept: application/json
+
+###
+
+### 2. SaveUser -> guarda el usuario del paso 1 (encadenado).
+# Toma los campos de la respuesta anterior, así no hay que copiarlos a mano.
+# Esperado: 201 Created + cabecera Location apuntando a GetUsers?username=...
+# La contraseña de la respuesta ya viene HASHEADA (la hashea SaveUserBusiness).
+# @name guardar
+POST {{baseUrl}}/api/v1/users/SaveUser
+Content-Type: application/json
+
+{
+  "id": "a385b0b2-4dcb-403f-b991-46e23598f609",
+  "firstName": "Harriet",
+  "lastName": "Fitz",
+  "email": "harriet.fitz@example.com",
+  "username": "beautifulsnake916",
+  "password": "studman",
+  "birthday": "1948-06-04T00:53:34.801-05:00"
+}
+
+###
+
+### 3. GetUsers sin filtro -> lista completa en memoria.
+# Esperado: 200 OK con un array. Debe aparecer el usuario del paso 2.
+GET {{baseUrl}}/api/v1/users/GetUsers
+Accept: application/json
+
+###
+
+### 4. GetUsers filtrando por username (encadenado con el paso 1).
+# Esperado: 200 OK con ese único usuario.
+GET {{baseUrl}}/api/v1/users/GetUsers?username={{generar.response.body.$.username}}
+Accept: application/json
+
+###
+
+### 5. CASO DE ERROR: guardar dos veces el mismo username.
+# Ejecuta el paso 2 y luego este: el username ya existe.
+# Esperado: 409 Conflict con {"message":"No se pudo guardar el usuario..."}.
+POST {{baseUrl}}/api/v1/users/SaveUser
+Content-Type: application/json
+
+{
+  "id": "{{generar.response.body.$.id}}",
+  "firstName": "{{generar.response.body.$.firstName}}",
+  "lastName": "{{generar.response.body.$.lastName}}",
+  "email": "{{generar.response.body.$.email}}",
+  "username": "{{generar.response.body.$.username}}",
+  "password": "{{generar.response.body.$.password}}",
+  "birthday": "{{generar.response.body.$.birthday}}"
+}
+
+###
+
+### 6. CASO DE ERROR: username inexistente.
+# Esperado: 200 OK con un objeto vacío {} (no 404: así lo resuelve MemoryDatabase).
+GET {{baseUrl}}/api/v1/users/GetUsers?username=noexiste123
+Accept: application/json
+
+###
+
+### 7. CASO DE ERROR: body inválido -> lo rechaza [ApiController] antes de entrar al método.
+# Esperado: 400 Bad Request con ValidationProblemDetails (el Id no es un Guid).
+POST {{baseUrl}}/api/v1/users/SaveUser
+Content-Type: application/json
+
+{
+  "id": "esto-no-es-un-guid",
+  "username": "pepe",
+  "password": "1234"
+}
+
+###
+
+### 8. SaveUser manual, sin depender de GenerateUser.
+# Útil para probar el guardado aislado. Cambia el username en cada corrida:
+# la base es en memoria y se reinicia al parar la app, pero dentro de una misma
+# ejecución un username repetido devuelve 409.
+POST {{baseUrl}}/api/v1/users/SaveUser
+Content-Type: application/json
+
+{
+  "id": "3f1a7c88-0c2e-4c1a-9a4b-6b2f1d0e5a11",
+  "firstName": "Andres",
+  "lastName": "Prada",
+  "email": "andres.prada@example.com",
+  "username": "aprada",
+  "password": "MiClaveEnClaro123",
+  "birthday": "1998-05-14T00:00:00Z"
+}
+
+###
+
+### 9. ValidateUser OK -> usuario del paso 1 con su contraseña EN CLARO.
+# Ojo: se manda la contraseña original de GenerateUser, no la hasheada.
+# Esperado: 200 OK {"username":"...","message":"Credenciales válidas."}
+POST {{baseUrl}}/api/v1/users/ValidateUser
+Content-Type: application/json
+
+{
+  "username": "{{generar.response.body.$.username}}",
+  "password": "{{generar.response.body.$.password}}"
+}
+
+###
+
+### 10. ValidateUser con contraseña incorrecta.
+# Esperado: 403 Forbidden (ProblemDetails, "La contraseña no coincide.").
+POST {{baseUrl}}/api/v1/users/ValidateUser
+Content-Type: application/json
+
+{
+  "username": "{{generar.response.body.$.username}}",
+  "password": "claveEquivocada"
+}
+
+###
+
+### 11. ValidateUser con usuario inexistente.
+# Esperado: 404 Not Found.
+POST {{baseUrl}}/api/v1/users/ValidateUser
+Content-Type: application/json
+
+{
+  "username": "noexiste123",
+  "password": "loquesea"
+}
+
+###
+
+### 12. ValidateUser sin password -> lo rechaza [ApiController].
+# Esperado: 400 Bad Request con ValidationProblemDetails.
+POST {{baseUrl}}/api/v1/users/ValidateUser
+Content-Type: application/json
+
+{
+  "username": "aprada"
+}
+
+###
+
+### 13. ValidateUser del usuario manual del paso 8.
+# Requiere haber ejecutado el paso 8 en esta misma corrida de la app.
+# Esperado: 200 OK.
+POST {{baseUrl}}/api/v1/users/ValidateUser
+Content-Type: application/json
+
+{
+  "username": "aprada",
+  "password": "MiClaveEnClaro123"
+}
+
+###
+
+### 14. OpenAPI: comprueba que los 4 endpoints están publicados.
+GET {{baseUrl}}/openapi/v1.json
+Accept: application/json
+
+###

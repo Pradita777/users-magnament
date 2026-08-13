@@ -1,0 +1,30 @@
+## .NET
+bin/
+obj/
+out/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.userosscache
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+## IDE y herramientas locales
+.vs/
+.vscode/
+.idea/
+.claude/
+*.swp
+
+## Datos locales de FileDatabase: no se versionan
+data/
+**/data/users/
+
+## Sistema operativo
+.DS_Store
+Thumbs.db
+
+## Documentación interna de la prueba
+*.docx
